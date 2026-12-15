@@ -64,9 +64,6 @@ async function bootstrap() {
     // Start the application
     await app.listen(port, '0.0.0.0');
     console.log(`Application is running on port:${port}`);
-    console.log(
-      `ASSESSMENT_SERVICE_URL: ${configService.get<string>('ASSESSMENT_SERVICE_URL') || '(not set)'}`,
-    );
   } catch (error) {
     console.error('Failed to start application:', error);
     process.exit(1);
