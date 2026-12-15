@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  BadGatewayException,
   InternalServerErrorException,
   Logger,
   Inject,
@@ -1931,8 +1932,11 @@ export class LessonsService {
         error.stack,
       );
 
-      // Re-throw BadRequestException as is
-      if (error instanceof BadRequestException) {
+      // Re-throw BadRequestException / BadGatewayException as is
+      if (
+        error instanceof BadRequestException ||
+        error instanceof BadGatewayException
+      ) {
         throw error;
       }
 
@@ -1943,6 +1947,10 @@ export class LessonsService {
           error.response.data?.params?.errmsg ||
           error.response.data?.message ||
           `Assessment service error (${status}) for ${error.config?.url}`;
+        // Upstream 404 (route/test not found) is not a client mistake
+        if (status === 404) {
+          throw new BadGatewayException(errorMessage);
+        }
         throw new BadRequestException(errorMessage);
       }
 
@@ -2080,7 +2088,10 @@ export class LessonsService {
         throw error;
       }
       // Surface upstream (e.g. assessment service) failures instead of a generic 500
-      if (error instanceof BadRequestException) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof BadGatewayException
+      ) {
         throw error;
       }
       throw new InternalServerErrorException(
