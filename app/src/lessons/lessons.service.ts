@@ -1878,17 +1878,6 @@ export class LessonsService {
       const url = `${assessmentServiceUrl}/tests/${testId}/clone`;
 
       this.logger.log(`Cloning test ${testId} from ${url}`);
-      this.logger.debug(
-        `[cloneTest] request debug: ${JSON.stringify({
-          assessmentServiceUrl,
-          url,
-          testId,
-          organisationId,
-          tenantId,
-          userId,
-          hasAuthorization: !!authorization,
-        })}`,
-      );
 
       // Make the POST request using direct axios
       const response = await axios.post(
@@ -1941,19 +1930,6 @@ export class LessonsService {
         `Error cloning test ${testId}: ${error.message}`,
         error.stack,
       );
-
-      if (axios.isAxiosError(error)) {
-        this.logger.error(
-          `[cloneTest] axios debug: ${JSON.stringify({
-            method: error.config?.method,
-            requestUrl: error.config?.url,
-            status: error.response?.status,
-            statusText: error.response?.statusText,
-            responseData: error.response?.data,
-            code: error.code,
-          })}`,
-        );
-      }
 
       // Re-throw BadRequestException as is
       if (error instanceof BadRequestException) {
