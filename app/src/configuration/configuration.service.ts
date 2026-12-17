@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, InternalServerErrorException, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import axios from 'axios';
@@ -24,7 +24,6 @@ export interface config {
 
 @Injectable()
 export class ConfigurationService  {
-  private readonly logger = new Logger(ConfigurationService.name);
   private lmsConfigJson: any;
 
   constructor(
@@ -46,14 +45,12 @@ export class ConfigurationService  {
       const cachedConfig = await this.cacheService.getTenantConfig(tenantId);
       
       if (cachedConfig && cachedConfig.IsConfigsSync == 1) {
-        this.logStorageConfig(tenantId, cachedConfig, 'cache');
         return cachedConfig;
       }
 
       // Cache miss (e.g. tenant not synced at startup, or cache cleared): sync on demand
       const synced = await this.syncTenantConfig(tenantId);
       if (synced && synced.IsConfigsSync == 1) {
-        this.logStorageConfig(tenantId, synced, 'synced');
         return synced;
       }
       throw new NotFoundException(RESPONSE_MESSAGES.ERROR.CONFIG_NOT_FOUND);
@@ -107,9 +104,9 @@ export class ConfigurationService  {
     // so uploads work when the external (user-service) config is unavailable.
     const envStorage: Record<string, string | undefined> = {
       cloud_storage_provider: this.configService.get('CLOUD_STORAGE_PROVIDER'),
-      storage_key: this.configService.get('CLOUD_STORAGE_ACCOUNTNAME'),
-      storage_secret: this.configService.get('CLOUD_STORAGE_SECRET'),
-      storage_container: this.configService.get('CLOUD_STORAGE_BUCKETNAME'),
+      storage_key: this.configService.get('CLOUD_STORAGE_ACCESS_KEY_ID') || this.configService.get('CLOUD_STORAGE_ACCOUNTNAME'),
+      storage_secret: this.configService.get('CLOUD_STORAGE_SECRET_ACCESS_KEY') || this.configService.get('CLOUD_STORAGE_SECRET'),
+      storage_container: this.configService.get('CLOUD_STORAGE_BUCKET_NAME') || this.configService.get('CLOUD_STORAGE_BUCKETNAME'),
       storage_region: this.configService.get('CLOUD_STORAGE_REGION'),
     };
     for (const [key, value] of Object.entries(envStorage)) {
@@ -156,25 +153,6 @@ export class ConfigurationService  {
     } catch (error) {
       return {};
     }
-  }
-
-  /**
-   * Log the effective storage settings (tenant config) and the CLOUD_STORAGE_* env vars.
-   * Secrets are masked (last 4 chars only).
-   */
-  private logStorageConfig(tenantId: string, tenantConfig: TenantConfigValue, source: string): void {
-    const mask = (v?: string) => (v ? `***${String(v).slice(-4)}` : '(empty)');
-    const show = (v?: string) => (v ? String(v) : '(empty)');
-    const c = tenantConfig?.config || {};
-    const env = (k: string) => this.configService.get<string>(k);
-    this.logger.log(
-      `Storage config [tenant=${tenantId}, source=${source}] ` +
-        `tenantConfig: provider=${show(c['cloud_storage_provider'])}, region=${show(c['storage_region'])}, ` +
-        `container=${show(c['storage_container'])}, key=${mask(c['storage_key'])}, secret=${mask(c['storage_secret'])} | ` +
-        `env: CLOUD_STORAGE_PROVIDER=${show(env('CLOUD_STORAGE_PROVIDER'))}, CLOUD_STORAGE_REGION=${show(env('CLOUD_STORAGE_REGION'))}, ` +
-        `CLOUD_STORAGE_BUCKETNAME=${show(env('CLOUD_STORAGE_BUCKETNAME'))}, CLOUD_STORAGE_ACCOUNTNAME=${mask(env('CLOUD_STORAGE_ACCOUNTNAME'))}, ` +
-        `CLOUD_STORAGE_SECRET=${mask(env('CLOUD_STORAGE_SECRET'))}`,
-    );
   }
 
   private loadLmsConfig() {
